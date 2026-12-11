@@ -8,7 +8,7 @@ pool:
     - Agent.Name -equals firstVM-agent
 
 variables:
-  - group: databricks-self-healing-secrets
+  - group: agentdb
 
 steps:
 
