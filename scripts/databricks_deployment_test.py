@@ -22,10 +22,9 @@ try:
         print("Attempting table creation...")
 
         cursor.execute("""
-            CREATE TABLE selfhealing_dev.devops.pipeline_permission_test_2 (
+            CREATE TABLE IF NOT EXISTS selfhealing_dev.devops.pipeline_permission_test_2 (
                 id INT,
-                app STRING,
-                status STRING
+                message STRING
             )
         """)
 
