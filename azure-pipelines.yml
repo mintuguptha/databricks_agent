@@ -15,8 +15,8 @@ steps:
     displayName: 'Use Python 3.11'
 
   - script: |
-      python -m pip install --upgrade pip
-      pip install databricks-sql-connector
+      python -m pip install --upgrade pip --retries 5 --timeout 60
+      python -m pip install databricks-sql-connector --retries 5 --timeout 60
     displayName: 'Install Python dependencies'
 
   - script: |
