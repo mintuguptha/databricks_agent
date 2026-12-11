@@ -1,0 +1,4 @@
+databricks-sdk
+requests
+python-dotenv
+openai

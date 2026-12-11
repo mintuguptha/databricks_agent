@@ -1,0 +1,7 @@
+2026-12-10 12:10:10 INFO Starting SQL deployment
+2026-12-10 12:10:12 INFO Executing claims.sql
+
+2026-12-10 12:10:13 ERROR PARSE_SYNTAX_ERROR:
+Syntax error near 'FORM'.
+
+2026-12-10 12:10:14 ERROR Pipeline deployment failed

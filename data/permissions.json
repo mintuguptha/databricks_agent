@@ -1,0 +1,15 @@
+{
+  "developer1@company.com": {
+    "production": {
+      "catalog": [
+        "USE CATALOG"
+      ],
+      "schemas": {
+        "claims": [
+          "USE SCHEMA",
+          "SELECT"
+        ]
+      }
+    }
+  }
+}

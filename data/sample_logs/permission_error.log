@@ -1,0 +1,9 @@
+
+2026-12-11 06:30:22 INFO Starting SQL deployment
+2026-12-11 06:30:25 INFO Connecting to Databricks SQL Warehouse
+2026-12-11 06:30:26 ERROR PERMISSION_DENIED:
+User 'krishnavamshit827@gmail.com' does not have
+CREATE TABLE privilege on schema
+'selfhealing_dev.devops'.
+2026-12-11 06:30:27 ERROR SQL execution failed
+2026-12-11 06:30:28 ERROR Pipeline deployment failed

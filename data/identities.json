@@ -1,0 +1,16 @@
+
+{
+    "users": [
+        "krishnavamshit827@gmail.com",
+        "developer1@company.com",
+        "developer2@company.com"
+    ],
+    "service_principals": [
+        "deployment-sp",
+        "fnol-deployment-sp"
+    ],
+    "groups": [
+        "data-engineers",
+        "data-analysts"
+    ]
+}

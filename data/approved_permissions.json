@@ -1,0 +1,12 @@
+{
+    "selfhealing_dev": {
+        "allowed_permissions": [
+            "CREATE TABLE",
+            "SELECT",
+            "MODIFY",
+            "USE CATALOG",
+            "USE SCHEMA"
+        ],
+        "approval_required": false
+    }
+}

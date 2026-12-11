@@ -1,0 +1,9 @@
+2026-12-10 11:20:10 INFO Starting SQL deployment
+2026-12-10 11:20:12 INFO Executing customer_view.sql
+
+2026-12-10 11:20:13 ERROR PERMISSION_DENIED:
+User 'developer2@company.com' does not have
+SELECT privilege on table
+'production.claims.customer_data'.
+
+2026-12-10 11:20:14 ERROR Pipeline deployment failed

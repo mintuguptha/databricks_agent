@@ -1,0 +1,63 @@
+{
+    "developer1@company.com": {
+        "production": {
+            "catalog": [
+                "USE CATALOG"
+            ],
+            "schemas": {
+                "claims": {
+                    "permissions": [
+                        "USE SCHEMA"
+                    ],
+                    "tables": {}
+                }
+            }
+        }
+    },
+    "developer2@company.com": {
+        "production": {
+            "catalog": [
+                "USE CATALOG"
+            ],
+            "schemas": {
+                "claims": {
+                    "permissions": [
+                        "USE SCHEMA"
+                    ],
+                    "tables": {
+                        "customer_data": []
+                    }
+                }
+            }
+        }
+    },
+    "developer3@company.com": {
+        "development": {
+            "catalog": [
+                "USE CATALOG"
+            ],
+            "schemas": {
+                "claims": {
+                    "permissions": [
+                        "USE SCHEMA"
+                    ],
+                    "tables": {}
+                }
+            }
+        },
+        "production": {
+            "catalog": [
+                "USE CATALOG"
+            ],
+            "schemas": {
+                "claims": {
+                    "permissions": [
+                        "USE SCHEMA",
+                        "CREATE TABLE"
+                    ],
+                    "tables": {}
+                }
+            }
+        }
+    }
+}
