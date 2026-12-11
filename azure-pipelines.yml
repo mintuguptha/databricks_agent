@@ -3,7 +3,9 @@ trigger:
   - main
 
 pool:
-  vmImage: ubuntu-latest
+  name: Local-Linux-Pool
+  demands:
+    - Agent.Name -equals firstVM-agent
 
 variables:
   - group: agentdb
