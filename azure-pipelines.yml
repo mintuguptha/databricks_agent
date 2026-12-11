@@ -1,0 +1,25 @@
+
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.11'
+    displayName: 'Use Python 3.11'
+
+  - script: |
+      python -m pip install --upgrade pip
+      pip install databricks-sql-connector
+    displayName: 'Install Python dependencies'
+
+  - script: |
+      python scripts/databricks_deployment_test.py
+    displayName: 'Deploy to Databricks Unity Catalog'
+    env:
+      TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
+      TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
+      TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
