@@ -14,19 +14,22 @@ connection = sql.connect(
 
 try:
     with connection.cursor() as cursor:
-        print("Connected to Databricks.")
-        print("Attempting Unity Catalog table creation...")
+
+        cursor.execute("SELECT current_user()")
+        identity = cursor.fetchone()[0]
+        print(f"Databricks execution identity: {identity}")
+
+        print("Attempting table creation...")
 
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS
-            selfhealing_dev.devops.pipeline_permission_test (
+            CREATE TABLE selfhealing_dev.devops.pipeline_permission_test_2 (
                 id INT,
                 app STRING,
                 status STRING
             )
         """)
 
-        print("SUCCESS: Table creation completed.")
+        print("SUCCESS: Table created.")
 
 finally:
     connection.close()
