@@ -1,6 +1,7 @@
 
 import os
 import requests
+import time
 
 from dotenv import load_dotenv
 from requests.auth import HTTPBasicAuth
@@ -130,3 +131,132 @@ class AzureDevOpsClient:
             })
 
         return failed_logs
+
+    def get_build(self, build_id):
+
+        url = f"{self.base_url}/build/builds/{build_id}"
+        params = {"api-version": "7.1"}
+
+        response = self.session.get(
+            url,
+            params=params,
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    def queue_retry_build(self, original_build_id):
+
+        # Retrieve original build details
+        original = self.get_build(original_build_id)
+
+        status = (original.get("status") or "").lower()
+        result = (original.get("result") or "").lower()
+        completed_failure = status == "completed" and result == "failed"
+
+        in_progress_failure = False
+        if status == "inprogress":
+            timeline = self.get_build_timeline(original_build_id)
+            in_progress_failure = any(
+                (record.get("result") or "").lower() == "failed"
+                for record in timeline.get("records", [])
+            )
+
+        if not (completed_failure or in_progress_failure):
+            raise ValueError(
+                "Retry requires a completed failed build or an in-progress "
+                "build with a failed timeline record."
+            )
+
+        definition_id = original.get("definition", {}).get("id")
+        source_branch = original.get("sourceBranch")
+        source_version = original.get("sourceVersion")
+
+        if not definition_id or not source_branch:
+            raise ValueError(
+                "Original build is missing pipeline definition or source branch."
+            )
+
+        # Reuse the same pipeline and commit
+        payload = {
+            "definition": {
+                "id": definition_id
+            },
+            "sourceBranch": source_branch,
+        }
+
+        if source_version:
+            payload["sourceVersion"] = source_version
+
+        # Preserve pipeline parameters when present
+        if original.get("parameters"):
+            payload["parameters"] = original["parameters"]
+
+        template_parameters = original.get("templateParameters") or {}
+
+        if not isinstance(template_parameters, dict):
+            raise ValueError(
+                "Original build template parameters are not an object."
+            )
+
+        payload["templateParameters"] = {
+            **template_parameters,
+            "selfHealRetry": True
+        }
+
+        url = f"{self.base_url}/build/builds"
+        params = {"api-version": "7.1"}
+
+        response = self.session.post(
+            url,
+            params=params,
+            json=payload,
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    def wait_for_build(
+        self,
+        build_id,
+        timeout_seconds=900,
+        poll_interval=15
+    ):
+
+        start_time = time.time()
+
+        while time.time() - start_time < timeout_seconds:
+
+            build = self.get_build(build_id)
+
+            status = (build.get("status") or "").lower()
+            result = (build.get("result") or "").lower()
+
+            print(
+                f"Build {build_id} | "
+                f"Status: {status} | Result: {result or 'PENDING'}"
+            )
+
+            if status == "completed":
+
+                return {
+                    "status": "COMPLETED",
+                    "result": result.upper(),
+                    "build_id": build_id,
+                    "build_url": build.get("_links", {})
+                                      .get("web", {})
+                                      .get("href")
+                }
+
+            time.sleep(poll_interval)
+
+        return {
+            "status": "TIMED_OUT",
+            "result": None,
+            "build_id": build_id,
+            "build_url": None
+        }

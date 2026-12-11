@@ -1,4 +1,7 @@
+
 databricks-sdk
+databricks-sql-connector
 requests
 python-dotenv
 openai
+groq

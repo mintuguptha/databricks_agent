@@ -1,68 +1,99 @@
-
 trigger:
   - main
 
-pool:
-  name: Local-Linux-Pool
-  demands:
-    - Agent.Name -equals firstVM-agent
+parameters:
+  - name: selfHealRetry
+    type: boolean
+    default: false
 
 variables:
   - group: agentdb
 
-steps:
+jobs:
+  - job: Deploy
+    pool:
+      name: Local-Linux-Pool
+      demands:
+        - Agent.Name -equals firstVM-agent
 
-  # Step 1: Verify Python and Git
-  - script: |
-      echo "========== ENVIRONMENT CHECK =========="
-      python3 --version
-      python3 -m pip --version
-      git --version
-    displayName: 'Verify VM Environment'
+    steps:
+      - script: |
+          echo "========== ENVIRONMENT CHECK =========="
+          python3 --version
+          python3 -m pip --version
+          git --version
+        displayName: 'Verify VM Environment'
 
-  # Step 2: Create Python virtual environment
-  - script: |
-      python3 -m venv .venv
-      source .venv/bin/activate
-      python -m pip install --upgrade pip --retries 5 --timeout 120
-      python -m pip install databricks-sql-connector --retries 5 --timeout 120
-    displayName: 'Install Python Dependencies'
+      - script: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip --retries 5 --timeout 120
+          python -m pip install -r requirements.txt --retries 5 --timeout 120
+        displayName: 'Install Python Dependencies'
 
-  # Step 3: Verify Databricks environment variables
-  - script: |
-      echo "========== DATABRICKS CONFIGURATION =========="
+      - script: |
+          echo "========== DATABRICKS CONFIGURATION =========="
 
-      if [ -z "$TEST_DATABRICKS_HOST" ]; then
-        echo "ERROR: Databricks host is missing"
-        exit 1
-      fi
+          if [ -z "$TEST_DATABRICKS_HOST" ]; then
+            echo "ERROR: Databricks host is missing"
+            exit 1
+          fi
 
-      if [ -z "$TEST_DATABRICKS_TOKEN" ]; then
-        echo "ERROR: Databricks token is missing"
-        exit 1
-      fi
+          if [ -z "$TEST_DATABRICKS_TOKEN" ]; then
+            echo "ERROR: Databricks token is missing"
+            exit 1
+          fi
 
-      if [ -z "$TEST_DATABRICKS_HTTP_PATH" ]; then
-        echo "ERROR: Databricks HTTP path is missing"
-        exit 1
-      fi
+          if [ -z "$TEST_DATABRICKS_HTTP_PATH" ]; then
+            echo "ERROR: Databricks HTTP path is missing"
+            exit 1
+          fi
 
-      echo "All required Databricks variables are configured."
-    displayName: 'Validate Databricks Configuration'
-    env:
-      TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
-      TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
-      TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
+          echo "All required Databricks variables are configured."
+        displayName: 'Validate Databricks Configuration'
+        env:
+          TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
+          TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
+          TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
 
-  # Step 4: Execute Databricks SQL deployment
-  - script: |
-      source .venv/bin/activate
+      - script: |
+          source .venv/bin/activate
 
-      echo "========== DATABRICKS SQL DEPLOYMENT =========="
+          echo "========== DATABRICKS SQL DEPLOYMENT =========="
+          python scripts/databricks_deployment_test.py
+        displayName: 'Deploy to Databricks Unity Catalog'
+        env:
+          TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
+          TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
+          TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
 
-      python scripts/databricks_deployment_test.py
-    displayName: 'Deploy to Databricks Unity Catalog'
-    env:
-      TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
-      TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
-      TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
+  - job: SelfHeal
+    dependsOn: Deploy
+    condition: and(failed(), eq('${{ parameters.selfHealRetry }}', 'false'))
+    pool:
+      name: Local-Linux-Pool
+      demands:
+        - Agent.Name -equals firstVM-agent
+
+    steps:
+      - script: |
+          python3 -m venv .venv-selfheal
+          source .venv-selfheal/bin/activate
+          python -m pip install --upgrade pip --retries 5 --timeout 120
+          python -m pip install -r requirements.txt --retries 5 --timeout 120
+        displayName: 'Install Self-Healing Dependencies'
+
+      - script: |
+          source .venv-selfheal/bin/activate
+          python -m agent.main --build-id "$(Build.BuildId)" --no-wait
+        displayName: 'Analyze Failure and Queue Retry'
+        env:
+          AZDO_ORG: $(AZDO_ORG)
+          AZDO_PROJECT: $(AZDO_PROJECT)
+          AZDO_PAT: $(AZDO_PAT)
+          DATABRICKS_HOST: $(DATABRICKS_HOST)
+          DATABRICKS_TOKEN: $(DATABRICKS_TOKEN)
+          DATABRICKS_HTTP_PATH: $(DATABRICKS_HTTP_PATH)
+          GROQ_API_KEY: $(GROQ_API_KEY)
+          GROQ_MODEL: $(GROQ_MODEL)
+          LLM_PROVIDER: $(LLM_PROVIDER)

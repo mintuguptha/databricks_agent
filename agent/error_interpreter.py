@@ -2,6 +2,7 @@
 import re
 import os
 import json
+from .llm_provider import GroqLLMProvider
 
 class MockLLMProvider:
 
@@ -40,30 +41,34 @@ class MockLLMProvider:
                 "confidence": 0.95
             })
 
+            # Extract execution identity from Databricks error
             user = re.search(
-                r"User ['\"]([^'\"]+)['\"]",
+                r"(?:Principal|User)\s+['\"]([^'\"]+)['\"]",
                 log_content,
                 re.IGNORECASE
             )
 
+            # Extract catalog/schema/table resource
             resource = re.search(
-                r"(?:schema|table|catalog)\s+['\"]([^'\"]+)['\"]",
+                r"on\s+(?:schema|table|catalog)\s+['\"]([^'\"]+)['\"]",
                 log_content,
                 re.IGNORECASE
             )
 
+            # Extract missing permission
             permission = re.search(
-                r"(?:does not have|missing)\s+"
-                r"([A-Z_\s]+?)\s+privilege",
+                r"does not have\s+([A-Z_ ]+?)"
+                r"(?:\s+privilege)?\s+on\s+"
+                r"(?:schema|table|catalog)",
                 log_content,
                 re.IGNORECASE
             )
 
             if user:
-                result["user"] = user.group(1)
+                result["user"] = user.group(1).strip()
 
             if resource:
-                result["resource"] = resource.group(1)
+                result["resource"] = resource.group(1).strip()
 
             if permission:
                 result["missing_permission"] = (
@@ -256,15 +261,77 @@ class ErrorInterpreter:
 
     def __init__(self, provider=None):
 
+        self.fallback_provider = MockLLMProvider()
+
+        self.provider_name = os.getenv(
+            "LLM_PROVIDER", "mock"
+        ).lower()
+
         if provider:
             self.provider = provider
 
-        elif os.getenv("LLM_PROVIDER", "mock").lower() == "azure_openai":
+        elif self.provider_name == "groq":
+            self.provider = GroqLLMProvider()
+
+        elif self.provider_name == "azure_openai":
             self.provider = AzureOpenAIProvider()
 
         else:
-            self.provider = MockLLMProvider()
+            self.provider = self.fallback_provider
 
     def interpret(self, log_content):
 
-        return self.provider.generate_diagnosis(log_content)
+        try:
+            diagnosis = self.provider.generate_diagnosis(
+                log_content
+            )
+
+            # Normalize provider-specific error classifications.
+            error_type = diagnosis.get("error_type", "UNKNOWN")
+
+            if error_type in [
+                "PERMISSION_DENIED",
+                "INSUFFICIENT_PRIVILEGES",
+                "ACCESS_DENIED"
+            ]:
+                diagnosis["error_type"] = "PERMISSION_ISSUE"
+
+            # Validate required output fields.
+            required_fields = [
+                "error_type",
+                "user",
+                "resource",
+                "missing_permission",
+                "root_cause",
+                "recommended_action",
+                "confidence"
+            ]
+
+            for field in required_fields:
+                if field not in diagnosis:
+                    raise ValueError(
+                        f"Diagnosis missing field: {field}"
+                    )
+
+            confidence = diagnosis["confidence"]
+
+            if not isinstance(confidence, (int, float)):
+                raise ValueError("Invalid confidence value")
+
+            if not 0 <= confidence <= 1:
+                raise ValueError("Confidence must be between 0 and 1")
+
+            return diagnosis
+
+        except Exception as error:
+
+            print(
+                f"[WARN] {self.provider_name} diagnosis failed: "
+                f"{error}"
+            )
+
+            print("[INFO] Falling back to MockLLMProvider")
+
+            return self.fallback_provider.generate_diagnosis(
+                log_content
+            )
