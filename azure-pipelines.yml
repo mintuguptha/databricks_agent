@@ -8,22 +8,58 @@ pool:
     - Agent.Name -equals firstVM-agent
 
 variables:
-  - group: agentdb
+  - group: databricks-self-healing-secrets
 
 steps:
-  - task: UsePythonVersion@0
-    inputs:
-      versionSpec: '3.11'
-    displayName: 'Use Python 3.11'
-    
-  - script: |
-      python --version
-      python -m pip --version
-      python -m pip config list
-      curl -I --max-time 20 https://pypi.org/simple/databricks-sql-connector/
-    displayName: 'Diagnose PyPI connectivity'
 
+  # Step 1: Verify Python and Git
   - script: |
+      echo "========== ENVIRONMENT CHECK =========="
+      python3 --version
+      python3 -m pip --version
+      git --version
+    displayName: 'Verify VM Environment'
+
+  # Step 2: Create Python virtual environment
+  - script: |
+      python3 -m venv .venv
+      source .venv/bin/activate
+      python -m pip install --upgrade pip --retries 5 --timeout 120
+      python -m pip install databricks-sql-connector --retries 5 --timeout 120
+    displayName: 'Install Python Dependencies'
+
+  # Step 3: Verify Databricks environment variables
+  - script: |
+      echo "========== DATABRICKS CONFIGURATION =========="
+
+      if [ -z "$TEST_DATABRICKS_HOST" ]; then
+        echo "ERROR: Databricks host is missing"
+        exit 1
+      fi
+
+      if [ -z "$TEST_DATABRICKS_TOKEN" ]; then
+        echo "ERROR: Databricks token is missing"
+        exit 1
+      fi
+
+      if [ -z "$TEST_DATABRICKS_HTTP_PATH" ]; then
+        echo "ERROR: Databricks HTTP path is missing"
+        exit 1
+      fi
+
+      echo "All required Databricks variables are configured."
+    displayName: 'Validate Databricks Configuration'
+    env:
+      TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
+      TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
+      TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
+
+  # Step 4: Execute Databricks SQL deployment
+  - script: |
+      source .venv/bin/activate
+
+      echo "========== DATABRICKS SQL DEPLOYMENT =========="
+
       python scripts/databricks_deployment_test.py
     displayName: 'Deploy to Databricks Unity Catalog'
     env:
