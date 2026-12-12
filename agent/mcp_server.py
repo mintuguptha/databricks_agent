@@ -22,6 +22,19 @@ mcp = FastMCP("databricks-self-healing-tools")
 MAX_LOG_CHARS = 30000
 
 
+def _bounded_log_excerpt(content: str, limit: int) -> str:
+    if len(content) <= limit:
+        return content
+    if limit <= 100:
+        return content[-limit:]
+
+    marker = "\n...[log excerpt truncated]...\n"
+    available = limit - len(marker)
+    head_size = available // 3
+    tail_size = available - head_size
+    return content[:head_size] + marker + content[-tail_size:]
+
+
 @mcp.tool()
 def azure_devops_get_failed_build_context(build_id: int) -> dict[str, Any]:
     """Fetch a build's summary, timeline, and bounded failed-task logs."""
@@ -31,11 +44,19 @@ def azure_devops_get_failed_build_context(build_id: int) -> dict[str, Any]:
     failed_logs = client.get_failed_task_logs(build_id, timeline)
     is_automatic_retry = client.is_automatic_retry(build)
 
+    prioritized_logs = sorted(
+        failed_logs,
+        key=lambda item: (
+            0 if (item.get("record_type") or "").lower() == "task" else 1
+        ),
+    )
     remaining = MAX_LOG_CHARS
     bounded_logs = []
-    for failed_log in failed_logs:
+    for index, failed_log in enumerate(prioritized_logs):
         content = failed_log.get("log_content") or ""
-        bounded_content = content[:remaining]
+        logs_left = len(prioritized_logs) - index
+        budget = remaining // logs_left
+        bounded_content = _bounded_log_excerpt(content, budget)
         remaining -= len(bounded_content)
         bounded_logs.append({
             **failed_log,

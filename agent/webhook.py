@@ -148,6 +148,27 @@ def _diagnose(error_text: str) -> dict[str, Any]:
     diagnosis = ErrorInterpreter().interpret(error_text)
     deterministic = MockLLMProvider().generate_diagnosis(error_text)
 
+    llm_reported_no_error = str(
+        diagnosis.get("error_type") or ""
+    ).replace("_", "").replace(" ", "").casefold() in {
+        "noerror",
+        "none",
+        "success",
+    }
+    if llm_reported_no_error:
+        diagnosis["error_type"] = "UNKNOWN"
+        diagnosis["confidence"] = 0.0
+        if deterministic.get("error_type") != "UNKNOWN":
+            diagnosis["error_type"] = deterministic["error_type"]
+            diagnosis["root_cause"] = deterministic["root_cause"]
+            diagnosis["recommended_action"] = deterministic[
+                "recommended_action"
+            ]
+            diagnosis["confidence"] = deterministic["confidence"]
+        for field in ("user", "resource", "missing_permission"):
+            if deterministic.get(field):
+                diagnosis[field] = deterministic[field]
+
     if not diagnosis.get("error_type") or diagnosis["error_type"] == "UNKNOWN":
         diagnosis["error_type"] = deterministic.get("error_type", "UNKNOWN")
     for field in ("user", "resource", "missing_permission"):

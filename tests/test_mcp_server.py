@@ -22,6 +22,7 @@ def test_azure_devops_tool_returns_bounded_failure_logs(monkeypatch):
         def get_failed_task_logs(self, build_id, timeline):
             return [{
                 "task_name": "run sql",
+                "record_type": "Task",
                 "log_content": "x" * (mcp_server.MAX_LOG_CHARS + 100),
             }]
 
@@ -38,6 +39,53 @@ def test_azure_devops_tool_returns_bounded_failure_logs(monkeypatch):
     assert len(context["failed_logs"][0]["log_content"]) == (
         mcp_server.MAX_LOG_CHARS
     )
+
+
+def test_azure_devops_tool_preserves_failure_at_log_tail(monkeypatch):
+    class FakeAzureDevOpsClient:
+        @staticmethod
+        def is_automatic_retry(_build):
+            return False
+
+        def get_build(self, build_id):
+            return {"id": build_id}
+
+        def get_build_timeline(self, build_id):
+            return {"records": []}
+
+        def get_failed_task_logs(self, build_id, timeline):
+            return [
+                {
+                    "task_name": "Deploy",
+                    "record_type": "Job",
+                    "log_content": "job output " * 20000,
+                },
+                {
+                    "task_name": "run sql",
+                    "record_type": "Task",
+                    "log_content": (
+                        "task output " * 5000
+                        + "\nPERMISSION_DENIED: CREATE TABLE"
+                    ),
+                },
+            ]
+
+    monkeypatch.setattr(
+        mcp_server,
+        "AzureDevOpsClient",
+        FakeAzureDevOpsClient,
+    )
+
+    context = mcp_server.azure_devops_get_failed_build_context(123)
+
+    assert context["failed_logs"][0]["record_type"] == "Task"
+    assert "PERMISSION_DENIED: CREATE TABLE" in (
+        context["failed_logs"][0]["log_content"]
+    )
+    assert sum(
+        len(item["log_content"])
+        for item in context["failed_logs"]
+    ) <= mcp_server.MAX_LOG_CHARS
 
 
 def test_databricks_tool_only_checks_permission(monkeypatch):

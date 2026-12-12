@@ -227,6 +227,34 @@ def test_pipeline_failure_overrides_llm_no_error_response(monkeypatch):
     assert result["databricks_permission_check"] is None
 
 
+def test_no_error_llm_response_uses_deterministic_permission_details(
+    monkeypatch,
+):
+    class FakeInterpreter:
+        def interpret(self, _error_text):
+            return {
+                "error_type": "NoError",
+                "user": None,
+                "resource": None,
+                "missing_permission": None,
+                "root_cause": "No error detected in logs.",
+                "recommended_action": "No action required.",
+                "confidence": 1.0,
+            }
+
+    monkeypatch.setattr(webhook, "ErrorInterpreter", FakeInterpreter)
+
+    diagnosis = webhook._diagnose(
+        "PERMISSION_DENIED: Principal 'svc@example.com' does not have "
+        "CREATE TABLE on Schema 'catalog.schema'."
+    )
+
+    assert diagnosis["error_type"] == "PERMISSION_ISSUE"
+    assert diagnosis["user"] == "svc@example.com"
+    assert diagnosis["resource"] == "catalog.schema"
+    assert diagnosis["missing_permission"] == "CREATE TABLE"
+
+
 def test_existing_permission_changes_recommendation_to_investigate(monkeypatch):
     async def fake_call_mcp_tool(tool_name, _arguments):
         if tool_name == "azure_devops_get_failed_build_context":
