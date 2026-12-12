@@ -11,4 +11,5 @@ __pycache__/
 
 # Runtime audit logs
 data/audit/*.jsonl
+data/*.sqlite3
 debug_build.py

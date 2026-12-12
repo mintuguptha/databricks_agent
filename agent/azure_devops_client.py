@@ -1,4 +1,5 @@
 
+import json
 import os
 import requests
 import time
@@ -11,6 +12,35 @@ load_dotenv()
 
 
 class AzureDevOpsClient:
+
+    @staticmethod
+    def is_automatic_retry(build):
+        template_parameters = build.get("templateParameters")
+        if not isinstance(template_parameters, dict):
+            template_parameters = {}
+
+        parameters = build.get("parameters")
+        if isinstance(parameters, str):
+            try:
+                parameters = json.loads(parameters)
+            except json.JSONDecodeError:
+                parameters = {}
+        if not isinstance(parameters, dict):
+            parameters = {}
+
+        nested_template_parameters = parameters.get("templateParameters")
+        if not isinstance(nested_template_parameters, dict):
+            nested_template_parameters = {}
+
+        retry_value = (
+            template_parameters.get("selfHealRetry")
+            or parameters.get("selfHealRetry")
+            or nested_template_parameters.get("selfHealRetry")
+        )
+        return (
+            retry_value is True
+            or str(retry_value).strip().lower() == "true"
+        )
 
     def __init__(self):
         self.organization = os.getenv("AZDO_ORG")
@@ -199,6 +229,11 @@ class AzureDevOpsClient:
         if not isinstance(template_parameters, dict):
             raise ValueError(
                 "Original build template parameters are not an object."
+            )
+
+        if self.is_automatic_retry(original):
+            raise ValueError(
+                "Automatic retry limit reached for this build."
             )
 
         payload["templateParameters"] = {

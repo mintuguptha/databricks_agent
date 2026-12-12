@@ -55,7 +55,6 @@ jobs:
           TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
           TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
           TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
-
       - script: |
           source .venv/bin/activate
 
@@ -66,34 +65,3 @@ jobs:
           TEST_DATABRICKS_HOST: $(TEST_DATABRICKS_HOST)
           TEST_DATABRICKS_TOKEN: $(TEST_DATABRICKS_TOKEN)
           TEST_DATABRICKS_HTTP_PATH: $(TEST_DATABRICKS_HTTP_PATH)
-
-  - job: SelfHeal
-    dependsOn: Deploy
-    condition: and(failed(), eq('${{ parameters.selfHealRetry }}', 'false'))
-    pool:
-      name: Local-Linux-Pool
-      demands:
-        - Agent.Name -equals firstVM-agent
-
-    steps:
-      - script: |
-          python3 -m venv .venv-selfheal
-          source .venv-selfheal/bin/activate
-          python -m pip install --upgrade pip --retries 5 --timeout 120
-          python -m pip install -r requirements.txt --retries 5 --timeout 120
-        displayName: 'Install Self-Healing Dependencies'
-
-      - script: |
-          source .venv-selfheal/bin/activate
-          python -m agent.main --build-id "$(Build.BuildId)" --no-wait
-        displayName: 'Analyze Failure and Queue Retry'
-        env:
-          AZDO_ORG: $(AZDO_ORG)
-          AZDO_PROJECT: $(AZDO_PROJECT)
-          AZDO_PAT: $(AZDO_PAT)
-          DATABRICKS_HOST: $(DATABRICKS_HOST)
-          DATABRICKS_TOKEN: $(DATABRICKS_TOKEN)
-          DATABRICKS_HTTP_PATH: $(DATABRICKS_HTTP_PATH)
-          GROQ_API_KEY: $(GROQ_API_KEY)
-          GROQ_MODEL: $(GROQ_MODEL)
-          LLM_PROVIDER: $(LLM_PROVIDER)
