@@ -147,7 +147,7 @@ jobs:
         displayName: 'Invoke Azure AI Foundry Custom Agent'
 
         inputs:
-          azureSubscription: 'sc-foundry-agent-invocation'
+          azureSubscription: 'SC_Foundary'
           scriptType: bash
           scriptLocation: inlineScript
 
